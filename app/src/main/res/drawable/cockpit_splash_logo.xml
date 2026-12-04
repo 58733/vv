@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [COCKPIT] 官方 workspace mark：几何逐字取自 packages/branding-android/lib/client.js
+     的 LOGO_PATHS（1024×1024，#1296db 对话气泡）。不是手绘、不是第三方图标。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:fillColor="#1296DB"
+        android:pathData="M42.666667 469.333333a341.333333 341.333333 0 0 1 341.333333-341.333333h256a341.333333 341.333333 0 0 1 341.333333 341.333333v85.333334a341.333333 341.333333 0 0 1-341.333333 341.333333H384a341.333333 341.333333 0 0 1-341.333333-341.333333v-85.333334z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M170.666667 512a256 256 0 0 1 256-256h170.666666a256 256 0 0 1 0 512h-170.666666a256 256 0 0 1-256-256z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M539.861333 658.56l230.229334 35.498667-224.554667 160.981333-5.674667-196.437333z" />
+    <path android:fillColor="#1296DB"
+        android:pathData="M426.666667 512a85.333333 85.333333 0 1 1-170.666667 0 85.333333 85.333333 0 0 1 170.666667 0zM768 512a85.333333 85.333333 0 1 1-170.666667 0 85.333333 85.333333 0 0 1 170.666667 0z" />
+</vector>

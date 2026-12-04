@@ -1,0 +1,51 @@
+# Gradle files
+.gradle/
+build/
+.kotlin/
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Log/OS Files
+*.log
+/logs
+
+# Android Studio generated files and folders
+captures/
+.externalNativeBuild/
+.cxx/
+*.aab
+*.apk
+output-metadata.json
+
+# IntelliJ
+*.iml
+.idea/
+misc.xml
+deploymentTargetDropDown.xml
+render.experimental.xml
+
+# Keystore files
+*.jks
+*.keystore
+# 签名材料（不入库；模板见 keystore.properties.sample）
+keystore.properties
+
+# Google Services (e.g. APIs or Firebase)
+google-services.json
+
+# Android Profiling
+*.hprof
+
+# ── dsh-desktop-android：二进制不入库（docs/000-工程规划.md §13）─────────────
+# 引擎（libnode.so / libc++_shared.so，由 scripts/provision-engine.mjs 投放）
+app/src/main/jniLibs/
+# CLI 五件套数据资产（112-cli-integration；由 scripts/provision-cli.mjs 投放）
+app/src/main/assets/cli/
+# 载荷产物（由 scripts/package-payload.mjs 生成）
+app/src/main/assets/dsh-payload/
+# Node 侧依赖与构建中间物
+node_modules/
+
+# CodeGraph 语义代码地图（本地索引，不入库）
+.codegraph

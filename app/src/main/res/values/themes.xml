@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Dsh" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/dsh_bg</item>
+        <item name="android:statusBarColor">@color/dsh_bg</item>
+        <item name="android:navigationBarColor">@color/dsh_bg</item>
+        <item name="android:colorAccent">@color/dsh_accent</item>
+        <!-- [COCKPIT] 官方 SplashScreen 规范：冷启动显示系统 Splash + 官方 Logo，
+             splash 结束后仍是同一个 Theme.Dsh，运行期 UI 与官方逐像素一致，无需改 MainActivity。 -->
+        <item name="android:windowSplashScreenBackground">@color/cockpit_splash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/cockpit_splash_logo</item>
+        <item name="android:windowSplashScreenAnimationDuration">800</item>
+    </style>
+</resources>

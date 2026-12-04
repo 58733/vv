@@ -1,0 +1,28 @@
+{
+  "name": "@dsh-android/cockpit-shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "驾驶舱共享基座：路由前缀、零差别策略、状态存储、凭据脱敏",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./policy": {
+      "default": "./lib/policy.js"
+    },
+    "./store": {
+      "default": "./lib/store.js"
+    },
+    "./redact": {
+      "default": "./lib/redact.js"
+    },
+    "./package.json": "./package.json",
+    "./*": "./*"
+  },
+  "files": [
+    "lib/"
+  ],
+  "license": "MIT"
+}

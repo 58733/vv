@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- [COCKPIT] 启动过渡与状态栏色值；运行期主题仍由官方 Theme.Dsh 与 Web UI 决定 -->
+    <color name="cockpit_splash_bg">#0F1115</color>
+    <color name="cockpit_status_dark">#0F1115</color>
+    <color name="cockpit_status_light">#E8EDF4</color>
+</resources>

@@ -1,0 +1,33 @@
+{
+  "name": "@dsh-android/cockpit-git",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Git 仓库直连 / 短格式 / 后台克隆进度 / 自动登记工作区",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./package.json": "./package.json",
+    "./*": "./*"
+  },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ],
+      "platform": "web"
+    }
+  },
+  "files": [
+    "lib/"
+  ],
+  "license": "MIT"
+}

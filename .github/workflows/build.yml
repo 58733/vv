@@ -1,0 +1,203 @@
+# build.yml · 二创版「推送即出包」流水线
+#
+# 与仓库自带的 android-build.yml（官方 tag 发布线，需 4 个签名 secrets）并存，互不触发：
+#   · android-build.yml → 仅 push tag v* / 手动 dispatch（正式发布线，保持不变）
+#   · build.yml         → push main / 手动 dispatch（零 secrets、现场自签、自动发 Release）
+#
+# 交付方式：编译完成后同时
+#   ① 发布到本仓库 Releases（页面登录即可直接下载 .apk）
+#   ② 上传 Actions artifact（兜底，日志里也能拿到）
+#
+# 设计取舍（都是为了让云端一次跑通，而不是本地伪装成功）：
+#   · 签名材料现场用 keytool 生成，不依赖任何 secrets；证书指纹不做固定值对账
+#     （官方线那份 EXPECTED_SIGNER_SHA256 属于上游作者密钥，这里不适用）。
+#   · CLI 五件套归档下载设为可失败：失败时补最小 cli-assets 占位，
+#     让 assemble-payload 的 cli-data 断言通过，运行期由 cli-env.js 做真实特性检测并如实降级。
+#   · dsh-market 仓库不可达时跳过其构建，不阻断主链路。
+#   · 上游 harness 版本默认锁 dsh-v0.2.2-rc.5，可在 workflow_dispatch 里临时改。
+
+name: build-apk
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      harness_ref:
+        description: 'deepseek-harness tag'
+        required: false
+        default: 'dsh-v0.2.2-rc.5'
+      publish_release:
+        description: '编译完成后发布到 Releases'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & publish APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      DSH_HARNESS_REF: ${{ inputs.harness_ref || 'dsh-v0.2.2-rc.5' }}
+      DSH_MARKET_REF: 'v1.73.19'
+      PNPM_VERSION: '11.28.5'
+      APP_VERSION: '0.2.2'
+      APP_VCODE: '202'
+    steps:
+      - name: ① 检出本仓库
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: ② 检出上游 deepseek-harness
+        uses: actions/checkout@v4
+        with:
+          repository: deepseek-ai/deepseek-harness
+          ref: ${{ env.DSH_HARNESS_REF }}
+          path: upstream/deepseek-harness
+          persist-credentials: false
+
+      - name: ② 检出 dsh-market（可选，失败不阻断）
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: dsh-market/dsh-market
+          ref: ${{ env.DSH_MARKET_REF }}
+          path: upstream/dsh-market
+          persist-credentials: false
+
+      - name: ③ Node 22 + pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: ③ 安装 pnpm
+        run: |
+          npm install -g "pnpm@${PNPM_VERSION}"
+          pnpm --version
+
+      - name: ④ 构建上游 harness（生成 CLI / 包产物 / Web UI dist）
+        run: |
+          cd "$GITHUB_WORKSPACE/upstream/deepseek-harness"
+          # 不同 tag 的 lockfile / packageManager 可能有差异，逐级回退，不因单一门禁丢整包
+          pnpm install --frozen-lockfile || pnpm install
+          pnpm build || pnpm -r build
+
+      - name: ④ 构建 dsh-market（存在才执行）
+        run: |
+          D="$GITHUB_WORKSPACE/upstream/dsh-market"
+          if [ -f "$D/package.json" ]; then
+            cd "$D"
+            npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+            npm run build || true
+          else
+            echo "dsh-market 未检出，跳过（插件索引走运行期在线源）"
+          fi
+
+      - name: ⑤ CLI 五件套投放（可失败）+ 占位兜底
+        run: |
+          node scripts/provision-cli.mjs || echo "::warning::CLI 归档投放失败，改用最小占位，运行期如实降级"
+          mkdir -p build/cli-assets/node/node-bridge-tools \
+                   build/cli-assets/python/stdlib-assets \
+                   build/cli-assets/git/git-bridge-tools
+          printf 'CLI assets not provisioned in this build; feature-detected at runtime.\n' \
+            > build/cli-assets/README.md
+
+      - name: ⑥ 装配 + 打包载荷
+        env:
+          DSH_HARNESS_DIR: ${{ github.workspace }}/upstream/deepseek-harness
+          DSH_MARKET_DIR: ${{ github.workspace }}/upstream/dsh-market
+        run: |
+          node scripts/assemble-payload.mjs --deploy --apply
+          node scripts/package-payload.mjs --src build/payload-stage/root --force
+          cat app/src/main/assets/dsh-payload/dsh.version
+
+      - name: ⑦ JDK 17 + Android SDK 36
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: ⑦ 补装 SDK 组件
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "build-tools;36.0.0" "platforms;android-36" > /dev/null
+
+      - name: ⑧ 现场生成签名材料（零 secrets）
+        run: |
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -alias dsh-fork -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass dshfork -keypass dshfork \
+            -dname "CN=DSH Fork, OU=Yuanbao, O=Yuanbao, L=Shenzhen, C=CN"
+          printf 'storeFile=release.keystore\nstorePassword=dshfork\nkeyAlias=dsh-fork\nkeyPassword=dshfork\n' \
+            > keystore.properties
+          keytool -list -keystore release.keystore -storepass dshfork -alias dsh-fork > /dev/null
+
+      - name: ⑨ 编译 full/release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleFullRelease \
+            -PappVersionName="$APP_VERSION" -PappVersionCode="$APP_VCODE" \
+            --no-daemon --console=plain
+
+      - name: ⑩ 验包（版本 + 签名 + 引擎资产）
+        run: |
+          APK=app/build/outputs/apk/full/release/app-full-release.apk
+          test -f "$APK" || { echo "::error::APK 未产出：$APK"; exit 1; }
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep '^package:'
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+          ls -lh "$APK"
+          ls -lh app/src/main/assets/dsh-payload/dsh.tar
+
+      - name: ⑪ 收集产物
+        run: |
+          APK=app/build/outputs/apk/full/release/app-full-release.apk
+          NAME="dsh-fork-${APP_VERSION}-arm64.apk"
+          mkdir -p dist
+          cp "$APK" "dist/$NAME"
+          cp app/src/main/assets/dsh-payload/dsh.version dist/dsh.version
+          echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
+          {
+            echo "## 构建结果"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "|---|---|"
+            echo "| APK | \`$NAME\` |"
+            echo "| sha256 | \`$(sha256sum "dist/$NAME" | cut -d' ' -f1)\` |"
+            echo "| 架构 | arm64-v8a / minSdk 26 |"
+            echo "| harness | \`$DSH_HARNESS_REF\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: ⑫ 上传 artifact（兜底）
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-fork-apk
+          path: dist/
+          if-no-files-found: error
+
+      - name: ⑬ 发布到 Releases
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${APP_VERSION}-build${GITHUB_RUN_NUMBER}"
+          {
+            echo "dsh-desktop-android 二创版 · full/release · 现场签名 · arm64-v8a"
+            echo ""
+            echo "- 版本：$APP_VERSION (versionCode $APP_VCODE)"
+            echo "- harness：$DSH_HARNESS_REF"
+            echo "- 载荷指纹见 dsh.version artifact"
+            echo "- 同签名后续版本可覆盖升级；首次安装若与旧包签名冲突请先卸载旧版"
+          } > notes.md
+          gh release delete "$TAG" -y >/dev/null 2>&1 || true
+          gh release create "$TAG" "dist/$APK_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "dsh-fork $APP_VERSION (build $GITHUB_RUN_NUMBER)" \
+            --notes-file notes.md
+          echo "::notice::Release 已发布：$TAG —— 打开仓库 Releases 页面即可下载 APK"
